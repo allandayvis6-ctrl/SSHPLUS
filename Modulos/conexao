@@ -1554,18 +1554,30 @@ echo -e "\033[0;34m┗━━━━━━━━━━━━━━━━━━━�
 				fi
 				fun_inisocks() {
 					sleep 1
-					screen -dmS proxy python /etc/SSHPlus/proxy.py "$porta"
-					[[ $(grep -wc "proxy.py" /etc/autostart) = '0' ]] && {
-						echo -e "netstat -tlpn | grep -w $porta > /dev/null || {  screen -r -S 'proxy' -X quit;  screen -dmS proxy python /etc/SSHPlus/proxy.py $porta; }" >>/etc/autostart
-					} || {
-						sed -i '/proxy.py/d' /etc/autostart
-						echo -e "netstat -tlpn | grep -w $porta > /dev/null || {  screen -r -S 'proxy' -X quit;  screen -dmS proxy python /etc/SSHPlus/proxy.py $porta; }" >>/etc/autostart
-					}
+					screen -dmS proxy python3 /etc/SSHPlus/proxy.py "$porta"
 				}
 				echo ""
 				echo -e "\033[1;32mINICIANDO O PROXY SOCKS\033[1;33m"
 				echo ""
 				fun_bar 'fun_inisocks'
+				for tentativa in {1..5}; do
+					ss -H -ltn "sport = :$porta" | grep -q . && break
+					sleep 1
+				done
+				if ! screen -ls | grep -q '\.proxy' || ! ss -H -ltn "sport = :$porta" | grep -q .; then
+					echo -e "\033[1;31mNAO FOI POSSIVEL INICIAR O PROXY NA PORTA $porta"
+					screen -S proxy -X quit >/dev/null 2>&1
+					sleep 2
+					fun_socks
+					return
+				fi
+				autostart_proxy="ss -H -ltn 'sport = :$porta' | grep -q . || { screen -S proxy -X quit; screen -dmS proxy python3 /etc/SSHPlus/proxy.py $porta; }"
+				if [[ $(grep -wc "proxy.py" /etc/autostart) = '0' ]]; then
+					echo "$autostart_proxy" >>/etc/autostart
+				else
+					sed -i '/proxy.py/d' /etc/autostart
+					echo "$autostart_proxy" >>/etc/autostart
+				fi
 				echo ""
 				echo -e "\033[1;32mSOCKS ATIVADO COM SUCESSO\033[1;33m"
 				sleep 3
@@ -1974,7 +1986,7 @@ elif [[ "$resposta" = '4' ]]; then
 				echo ""
 				abrirptsks() {
 					sleep 1
-					screen -dmS proxy python /etc/SSHPlus/proxy.py $porta
+					screen -dmS proxy python3 /etc/SSHPlus/proxy.py "$porta"
 					sleep 1
 				}
 				fun_bar 'abrirptsks'
@@ -2063,7 +2075,7 @@ elif [[ "$resposta" = '4' ]]; then
 						screen -wipe >/dev/null
 						_Ptsks="$(cat /tmp/Pt_sks)"
 						sleep 1
-						screen -dmS proxy python /etc/SSHPlus/proxy.py $_Ptsks
+						screen -dmS proxy python3 /etc/SSHPlus/proxy.py "$_Ptsks"
 						rm /tmp/Pt_sks
 					fi
 				}
@@ -2484,4 +2496,3 @@ echo -e "\033[0;34m┏━━━━━━━━━━━━━━━━━━━�
 	}
 	clear
 	fun_conexao
-}
